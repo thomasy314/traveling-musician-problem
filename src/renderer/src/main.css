@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+@layer theme, base, primereact, utilities;
+
+@import 'tailwindcss/theme' layer(theme);
+@import 'tailwindcss/preflight' layer(base);
+@import 'tailwindcss/utilities' layer(utilities);
+
+@layer utilities {
+  .progress-spinner-circle {
+    stroke-dasharray: 89, 200;
+    stroke-dashoffset: 0;
+    /* Keep ONLY the dash animation */
+    animation: p-progress-spinner-dash 1.5s ease-in-out infinite !important;
+
+    stroke-linecap: round;
+    stroke: black !important;
+  }
+
+  @keyframes p-progress-spinner-dash {
+    0% {
+      stroke-dasharray: 1, 200;
+      stroke-dashoffset: 0;
+    }
+    50% {
+      stroke-dasharray: 89, 200;
+      stroke-dashoffset: -35px;
+    }
+    100% {
+      stroke-dasharray: 89, 200;
+      stroke-dashoffset: -124px;
+    }
+  }
+}
+
+html,
+body,
+#root {
+  @apply w-full h-full;
+}
