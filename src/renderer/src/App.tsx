@@ -1,6 +1,6 @@
-import useGraph from '@renderer/music-graph/hooks/useGraph';
-import { ProgressSpinner } from 'primereact/progressspinner';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import useGraph from '@renderer/music-graph/hooks/useGraph'
+import { ProgressSpinner } from 'primereact/progressspinner'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 function App(): React.JSX.Element {
   const initialLoad = useRef(true)
@@ -8,7 +8,8 @@ function App(): React.JSX.Element {
 
   const containerRef = useRef<HTMLDivElement | null>(null)
 
-  const { addNode, setOnDoubleClickNode, camera } = useGraph({ containerRef })
+  const { addNodes, zoom, setOnDoubleClickNode, focusNodes, focusNode, setOnSingleClickNode } =
+    useGraph({ containerRef })
 
   const requestNewArtist = useCallback(
     (artistId: string | undefined) => {
@@ -16,37 +17,33 @@ function App(): React.JSX.Element {
         return
       }
       setLoadingNewNodes(true)
-      // console.log("AAAAAAAAAAAA__" + artistId)
-      window.api.requestArtistFeatureRelationships(artistId)
+      window.api
+        .requestArtistFeatureRelationships(artistId)
         .then((features) => {
-          features.forEach((feature) => {
-            addNode({
+          addNodes(
+            features.map((feature) => ({
               node1: { id: feature.artist1.id, label: feature.artist1.name },
               node2: { id: feature.artist2.id, label: feature.artist2.name }
-            })
-          })
+            }))
+          )
           setLoadingNewNodes(false)
         })
         .catch((error) => {
-          console.error("Error fetching artist relationships:", error)
+          console.error('Error fetching artist relationships:', error)
           setLoadingNewNodes(false)
         })
-      // console.log("HELLOOO")
-      // console.log(camera)
-      // if (camera) {
-      //   setTimeout(() => {
-      //     const attrs = graph.getNodeAttributes(artistId)
-
-      //     console.log('animating camera to:', attrs)
-      //     camera.animate({ x: attrs.x, y: attrs.y, ratio: 0.5 }, { duration: 100 })
-      //   }, 1000)
-      // }
     },
-    [addNode, camera]
+    [addNodes]
   )
   useEffect(() => {
     setOnDoubleClickNode(requestNewArtist)
   }, [requestNewArtist, setOnDoubleClickNode])
+
+  useEffect(() => {
+    setOnSingleClickNode((nodeId: string) => {
+      focusNode(nodeId, { duration: 500, factor: 1 })
+    })
+  }, [focusNode, setOnSingleClickNode])
 
   useEffect(() => {
     if (!initialLoad.current) return
@@ -57,10 +54,9 @@ function App(): React.JSX.Element {
     // requestNewArtist('516cef4d-0718-4007-9939-f9b38af3f784') // Fallout boy
     requestNewArtist('25ab7547-a4d2-480b-b028-c7f3497bc858') // Men I trust
     // requestNewArtist('f4c42c60-96ae-4f1e-816a-b011bc48210b') // Matt Corby
-
   }, [requestNewArtist])
 
-  console.log("loadingNewNodes: ", loadingNewNodes)
+  console.log('loadingNewNodes: ', loadingNewNodes)
 
   return (
     <>
@@ -69,48 +65,20 @@ function App(): React.JSX.Element {
           <ProgressSpinner className="w-10 h-10 p-5" strokeWidth="5" />
         </div>
       )}
+      <div className="flex flex-col gap-3 absolute top-5 right-5 z-10">
+        <button className="border rounded-sm px-2" onClick={() => zoom(0.5, 500)}>
+          +
+        </button>
+        <button className="border rounded-sm px-2" onClick={() => zoom(1.5, 500)}>
+          -
+        </button>
+        <button className="border rounded-sm px-2" onClick={() => focusNodes()}>
+          Fit all
+        </button>
+      </div>
       <div className="w-full h-full" ref={containerRef}></div>
     </>
   )
 }
 
 export default App
-
-/*
-      //
-      // Create node (and edge) by click
-      // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-      //
-
-      // When clicking on the stage, we add a new node and connect it to the closest node
-      renderer.on('clickStage', ({ event }: { event: { x: number; y: number } }) => {
-        // Sigma (ie. graph) and screen (viewport) coordinates are not the same.
-        // So we need to translate the screen x & y coordinates to the graph one by calling the sigma helper `viewportToGraph`
-        const coordForGraph = renderer.viewportToGraph({ x: event.x, y: event.y })
-
-        // We create a new node
-        const node = {
-          ...coordForGraph,
-          size: 20,
-          color: 'black'
-        }
-
-        // Searching the two closest nodes to auto-create an edge to it
-        const closestNodes = graph
-          .nodes()
-          .map((nodeId) => {
-            const attrs = graph.getNodeAttributes(nodeId)
-            const distance = Math.pow(node.x - attrs.x, 2) + Math.pow(node.y - attrs.y, 2)
-            return { nodeId, distance }
-          })
-          .sort((a, b) => a.distance - b.distance)
-          .slice(0, 2)
-
-        // We register the new node into graphology instance
-        const id = uuid()
-        graph.addNode(id, node)
-
-        // We create the edges
-        closestNodes.forEach((e) => graph.addEdge(id, e.nodeId, { size: 5, color: 'black' }))
-      })
-*/

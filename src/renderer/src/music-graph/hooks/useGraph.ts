@@ -1,7 +1,7 @@
-import Graph from 'graphology';
-import ForceSupervisor from 'graphology-layout-force/worker';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Sigma, { Camera } from 'sigma';
+import Graph from 'graphology'
+import ForceSupervisor from 'graphology-layout-force/worker'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Sigma, { Camera } from 'sigma'
 
 type NodeInfo = {
   node1: {
@@ -18,19 +18,38 @@ type UseGraphInput = {
   containerRef: React.RefObject<HTMLDivElement | null>
 }
 
+type focusOptions = {
+  duration?: number
+  factor?: number
+}
+
 type SetOnDoubleClickNode = (nodeId: string) => void
+type setOnSingleClickNode = (nodeId: string) => void
 
 type UseGraphReturn = {
   graph: Graph
   addNode: (feature: NodeInfo) => void
+  addNodes: (features: NodeInfo[]) => void
+  zoom: (factor: number, duration?: number) => void
+  focusNode: (nodeId: string, options?: focusOptions) => void
+  focusNodes: (nodeList?: string[], options?: focusOptions) => void
   setOnDoubleClickNode: (cb: SetOnDoubleClickNode) => void
+  setOnSingleClickNode: (cb: setOnSingleClickNode) => void
   camera?: Camera
 }
 
 function useGraph({ containerRef }: UseGraphInput): UseGraphReturn {
+  const onDoubleClickNodeRef = useRef<SetOnDoubleClickNode | undefined>(undefined)
+  const onSingleClickNodeRef = useRef<SetOnDoubleClickNode | undefined>(undefined)
+  const [_camera, setCamera] = useState<Camera | undefined>(undefined)
+  const [_renderer, setRenderer] = useState<Sigma | undefined>(undefined)
 
-  const onDoubleClickNodeRef = useRef<SetOnDoubleClickNode | undefined>(undefined);
-  const [_camera, setCamera] = useState<Camera | undefined>(undefined);
+  const clickDebounceRef = useRef<NodeJS.Timeout | null>(null)
+
+  const CLICK_DEBOUNCE_DELAY = 250
+  const DEFAULT_ZOOM_DURATION = 500
+  const DEFAULT_ZOOM_FACTOR = 1.2
+  const ZOOM_DELAY = 300
 
   const graph = useMemo(() => {
     return new Graph()
@@ -63,14 +82,106 @@ function useGraph({ containerRef }: UseGraphInput): UseGraphReturn {
     [graph]
   )
 
+  const zoom = useCallback(
+    (factor: number, duration: number = 500) => {
+      if (!_camera) return
+
+      const state = _camera.getState()
+      _camera.animate(
+        {
+          ratio: state.ratio * factor
+        },
+        { duration }
+      )
+    },
+    [_camera]
+  )
+
+  const focusNodes = useCallback(
+    (nodeIds?: string[], options?: focusOptions) => {
+      const zoomFactor = options?.factor ?? DEFAULT_ZOOM_FACTOR
+      const zoomDuration = options?.duration ?? DEFAULT_ZOOM_DURATION
+
+      if (!_camera || !_renderer) return
+
+      const nodesToFit = graph.filterNodes((node) => (nodeIds ? nodeIds.includes(node) : true))
+      if (nodesToFit.length === 0) return
+
+      let minX = Infinity,
+        maxX = -Infinity,
+        minY = Infinity,
+        maxY = -Infinity
+      nodesToFit.forEach((nodeId) => {
+        const d = _renderer.getNodeDisplayData(nodeId)
+        if (d) {
+          if (d.x < minX) minX = d.x
+          if (d.x > maxX) maxX = d.x
+          if (d.y < minY) minY = d.y
+          if (d.y > maxY) maxY = d.y
+        }
+      })
+
+      const centerX = (minX + maxX) / 2
+      const centerY = (minY + maxY) / 2
+      const width = maxX - minX
+      const height = maxY - minY
+
+      const maxSpan = Math.max(width, height) || 1
+      const targetRatio = maxSpan * zoomFactor
+
+      _camera.animate({ x: centerX, y: centerY, ratio: targetRatio }, { duration: zoomDuration })
+    },
+    [_camera, _renderer, graph]
+  )
+
+  const focusNode = useCallback(
+    (nodeId: string, options?: focusOptions) => {
+      focusNodes([nodeId], options)
+    },
+    [focusNodes]
+  )
+
+  const addNodes = useCallback(
+    (features: NodeInfo[]): void => {
+      features.forEach((feature) => {
+        addNode(feature)
+      })
+      setTimeout(() => {
+        focusNodes(features.flatMap((f) => [f.node1.id, f.node2.id]))
+      }, ZOOM_DELAY)
+    },
+    [addNode, focusNodes]
+  )
+
   useEffect(() => {
     if (containerRef.current) {
       const renderer = new Sigma(graph, containerRef.current)
+      setRenderer(renderer)
 
       setCamera(renderer.getCamera())
 
       let draggedNode: string | null = null
       let isDragging = false
+
+      renderer.on('clickNode', ({ node, event }) => {
+        event.preventSigmaDefault()
+        event.original.preventDefault()
+        event.original.stopPropagation()
+
+        // const attrs = graph.getNodeAttributes(node)
+
+        console.log('clickDebounceRef.current: ', clickDebounceRef.current)
+        if (clickDebounceRef.current) {
+          return
+        }
+
+        clickDebounceRef.current = setTimeout(() => {
+          if (onSingleClickNodeRef.current) {
+            onSingleClickNodeRef.current(node)
+          }
+          clickDebounceRef.current = null
+        }, CLICK_DEBOUNCE_DELAY)
+      })
 
       renderer.on('doubleClickNode', ({ node, event }) => {
         event.preventSigmaDefault()
@@ -79,7 +190,13 @@ function useGraph({ containerRef }: UseGraphInput): UseGraphReturn {
 
         // const attrs = graph.getNodeAttributes(node)
 
-        console.log("HELP!!")
+        if (clickDebounceRef.current) {
+          clearTimeout(clickDebounceRef.current)
+          clickDebounceRef.current = setTimeout(() => {
+            clickDebounceRef.current = null
+          }, CLICK_DEBOUNCE_DELAY)
+        }
+
         console.log(onDoubleClickNodeRef.current)
         if (onDoubleClickNodeRef.current) {
           onDoubleClickNodeRef.current(node)
@@ -122,7 +239,7 @@ function useGraph({ containerRef }: UseGraphInput): UseGraphReturn {
         renderer.kill()
       }
     }
-    return undefined;
+    return undefined
   }, [containerRef, graph])
 
   useEffect(() => {
@@ -131,12 +248,24 @@ function useGraph({ containerRef }: UseGraphInput): UseGraphReturn {
   }, [graph])
 
   function setOnDoubleClickNode(cb: SetOnDoubleClickNode): void {
-    console.log("SETTING DOUBLE CLICK")
-    console.log(cb)
     onDoubleClickNodeRef.current = cb
   }
 
-  return { graph, addNode, setOnDoubleClickNode, camera: _camera }
+  function setOnSingleClickNode(cb: setOnSingleClickNode): void {
+    onSingleClickNodeRef.current = cb
+  }
+
+  return {
+    graph,
+    addNode,
+    addNodes,
+    setOnDoubleClickNode,
+    setOnSingleClickNode,
+    camera: _camera,
+    focusNode,
+    focusNodes,
+    zoom
+  }
 }
 
 export default useGraph
