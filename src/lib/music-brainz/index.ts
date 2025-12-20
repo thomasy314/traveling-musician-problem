@@ -1,4 +1,5 @@
 import { type } from 'arktype'
+import { net } from 'electron'
 import { Artist, ArtistRelationshipCollaboration, ArtistValidator } from './types'
 
 class MusicBrainz {
@@ -9,7 +10,7 @@ class MusicBrainz {
       objectValidator: ArtistValidator,
       headers: {
         accept: 'application/json',
-        'User-Agent': 'traveling-musician-problem/1.0'
+        'User-Agent': 'traveling-musician-problem/1.0 (thomasy314@gmail.com)'
       }
     })
     return res
@@ -136,17 +137,17 @@ class MusicBrainz {
         await new Promise((resolve) => setTimeout(resolve, retryAfter! * 1000))
         retryAfter = null
       }
-      res = await fetch(url.toString(), {
-        method: method,
+
+      res = await net.fetch(url.toString(), {
+        method,
         headers: {
           accept: 'application/vnd.api+json',
           ...headers
         },
         body: body ? JSON.stringify(body) : undefined
       }).catch((err) => {
-        throw new Error(
-          `Error making request to MusicBrainz API (${url}) (status: ${err.status}): ${err.message}`
-        )
+        console.error('Network error calling MusicBrainz:', err)
+        throw err
       })
 
       if (res.status === 503) {

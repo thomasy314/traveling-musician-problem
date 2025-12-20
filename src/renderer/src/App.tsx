@@ -1,99 +1,66 @@
-import useGraph from '@renderer/music-graph/hooks/useGraph'
-import { ProgressSpinner } from 'primereact/progressspinner'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import Sigma from 'sigma'
+import useGraph from '@renderer/music-graph/hooks/useGraph';
+import { ProgressSpinner } from 'primereact/progressspinner';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 function App(): React.JSX.Element {
-  const { graph, addNode } = useGraph()
   const initialLoad = useRef(true)
-
   const [loadingNewNodes, setLoadingNewNodes] = useState<boolean>(false)
 
-  // Instantiate sigma.js and render the graph
   const containerRef = useRef<HTMLDivElement | null>(null)
 
+  const { addNode, setOnDoubleClickNode, camera } = useGraph({ containerRef })
+
   const requestNewArtist = useCallback(
-    (artistId: string) => {
+    (artistId: string | undefined) => {
+      if (artistId === undefined) {
+        return
+      }
       setLoadingNewNodes(true)
-      window.api.requestArtistFeatureRelationships(artistId).then((features) => {
-        features.forEach((feature) => {
-          addNode({
-            node1: { id: feature.artist1.id, label: feature.artist1.name },
-            node2: { id: feature.artist2.id, label: feature.artist2.name }
+      // console.log("AAAAAAAAAAAA__" + artistId)
+      window.api.requestArtistFeatureRelationships(artistId)
+        .then((features) => {
+          features.forEach((feature) => {
+            addNode({
+              node1: { id: feature.artist1.id, label: feature.artist1.name },
+              node2: { id: feature.artist2.id, label: feature.artist2.name }
+            })
           })
+          setLoadingNewNodes(false)
         })
-        setLoadingNewNodes(false)
-      })
+        .catch((error) => {
+          console.error("Error fetching artist relationships:", error)
+          setLoadingNewNodes(false)
+        })
+      // console.log("HELLOOO")
+      // console.log(camera)
+      // if (camera) {
+      //   setTimeout(() => {
+      //     const attrs = graph.getNodeAttributes(artistId)
+
+      //     console.log('animating camera to:', attrs)
+      //     camera.animate({ x: attrs.x, y: attrs.y, ratio: 0.5 }, { duration: 100 })
+      //   }, 1000)
+      // }
     },
-    [addNode]
+    [addNode, camera]
   )
+  useEffect(() => {
+    setOnDoubleClickNode(requestNewArtist)
+  }, [requestNewArtist, setOnDoubleClickNode])
 
   useEffect(() => {
     if (!initialLoad.current) return
     initialLoad.current = false
 
-    requestNewArtist('516cef4d-0718-4007-9939-f9b38af3f784')
+    // requestNewArtist('650e7db6-b795-4eb5-a702-5ea2fc46c848') // lady gaga
+    // requestNewArtist('fa1de503-aba7-41fa-a1ed-371b3e87a717') // Medeon
+    // requestNewArtist('516cef4d-0718-4007-9939-f9b38af3f784') // Fallout boy
+    requestNewArtist('25ab7547-a4d2-480b-b028-c7f3497bc858') // Men I trust
+    // requestNewArtist('f4c42c60-96ae-4f1e-816a-b011bc48210b') // Matt Corby
+
   }, [requestNewArtist])
 
-  useEffect(() => {
-    if (containerRef.current) {
-      const renderer = new Sigma(graph, containerRef.current)
-
-      let draggedNode: string | null = null
-      let isDragging = false
-
-      renderer.on('doubleClickNode', ({ node, event }) => {
-        // Prevent sigma from zooming in on double click
-        event.preventSigmaDefault()
-        event.original.preventDefault()
-        event.original.stopPropagation()
-
-        const attrs = graph.getNodeAttributes(node)
-        console.log('Double clicked node:', node, attrs)
-
-        requestNewArtist(node)
-      })
-
-      renderer.on('downNode', (e) => {
-        console.log('downNode event', e)
-        isDragging = true
-        draggedNode = e.node
-        graph.setNodeAttribute(draggedNode, 'highlighted', true)
-        // disable the camera so its state is not updated
-        if (!renderer.getCustomBBox()) renderer.setCustomBBox(renderer.getBBox())
-      })
-
-      // On mouse move, if the drag mode is enabled, we change the position of the draggedNode
-      renderer.on('moveBody', ({ event }) => {
-        if (!isDragging || !draggedNode) return
-
-        const pos = renderer.viewportToGraph(event)
-
-        graph.setNodeAttribute(draggedNode, 'x', pos.x)
-        graph.setNodeAttribute(draggedNode, 'y', pos.y)
-
-        // Prevent sigma to move camera:
-        event.preventSigmaDefault()
-        event.original.preventDefault()
-        event.original.stopPropagation()
-      })
-
-      const handleUp: () => void = () => {
-        if (draggedNode) {
-          graph.removeNodeAttribute(draggedNode, 'highlighted')
-        }
-        isDragging = false
-        draggedNode = null
-      }
-      renderer.on('upNode', handleUp)
-      renderer.on('upStage', handleUp)
-
-      return () => {
-        renderer.kill()
-      }
-    }
-    return undefined
-  }, [graph, requestNewArtist])
+  console.log("loadingNewNodes: ", loadingNewNodes)
 
   return (
     <>

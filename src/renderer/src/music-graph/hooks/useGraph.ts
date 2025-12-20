@@ -1,6 +1,7 @@
-import Graph from 'graphology'
-import ForceSupervisor from 'graphology-layout-force/worker'
-import { useCallback, useEffect, useMemo } from 'react'
+import Graph from 'graphology';
+import ForceSupervisor from 'graphology-layout-force/worker';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Sigma, { Camera } from 'sigma';
 
 type NodeInfo = {
   node1: {
@@ -13,12 +14,24 @@ type NodeInfo = {
   }
 }
 
+type UseGraphInput = {
+  containerRef: React.RefObject<HTMLDivElement | null>
+}
+
+type SetOnDoubleClickNode = (nodeId: string) => void
+
 type UseGraphReturn = {
   graph: Graph
   addNode: (feature: NodeInfo) => void
+  setOnDoubleClickNode: (cb: SetOnDoubleClickNode) => void
+  camera?: Camera
 }
 
-function useGraph(): UseGraphReturn {
+function useGraph({ containerRef }: UseGraphInput): UseGraphReturn {
+
+  const onDoubleClickNodeRef = useRef<SetOnDoubleClickNode | undefined>(undefined);
+  const [_camera, setCamera] = useState<Camera | undefined>(undefined);
+
   const graph = useMemo(() => {
     return new Graph()
   }, [])
@@ -51,11 +64,79 @@ function useGraph(): UseGraphReturn {
   )
 
   useEffect(() => {
+    if (containerRef.current) {
+      const renderer = new Sigma(graph, containerRef.current)
+
+      setCamera(renderer.getCamera())
+
+      let draggedNode: string | null = null
+      let isDragging = false
+
+      renderer.on('doubleClickNode', ({ node, event }) => {
+        event.preventSigmaDefault()
+        event.original.preventDefault()
+        event.original.stopPropagation()
+
+        // const attrs = graph.getNodeAttributes(node)
+
+        console.log("HELP!!")
+        console.log(onDoubleClickNodeRef.current)
+        if (onDoubleClickNodeRef.current) {
+          onDoubleClickNodeRef.current(node)
+        }
+      })
+
+      renderer.on('downNode', (e) => {
+        isDragging = true
+        draggedNode = e.node
+        graph.setNodeAttribute(draggedNode, 'highlighted', true)
+        // disable the camera so its state is not updated
+        if (!renderer.getCustomBBox()) renderer.setCustomBBox(renderer.getBBox())
+      })
+
+      renderer.on('moveBody', ({ event }) => {
+        if (!isDragging || !draggedNode) return
+
+        const pos = renderer.viewportToGraph(event)
+
+        graph.setNodeAttribute(draggedNode, 'x', pos.x)
+        graph.setNodeAttribute(draggedNode, 'y', pos.y)
+
+        // Prevent sigma to move camera:
+        event.preventSigmaDefault()
+        event.original.preventDefault()
+        event.original.stopPropagation()
+      })
+
+      const handleUp: () => void = () => {
+        if (draggedNode) {
+          graph.removeNodeAttribute(draggedNode, 'highlighted')
+        }
+        isDragging = false
+        draggedNode = null
+      }
+      renderer.on('upNode', handleUp)
+      renderer.on('upStage', handleUp)
+
+      return () => {
+        renderer.kill()
+      }
+    }
+    return undefined;
+  }, [containerRef, graph])
+
+  useEffect(() => {
     const layout = new ForceSupervisor(graph, { isNodeFixed: (_, attr) => attr.highlighted })
     layout.start()
   }, [graph])
 
-  return { graph, addNode }
+  function setOnDoubleClickNode(cb: SetOnDoubleClickNode): void {
+    console.log("SETTING DOUBLE CLICK")
+    console.log(cb)
+    onDoubleClickNodeRef.current = cb
+  }
+
+  return { graph, addNode, setOnDoubleClickNode, camera: _camera }
 }
 
 export default useGraph

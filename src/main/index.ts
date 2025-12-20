@@ -87,11 +87,17 @@ app
       console.log('Received request for artist feature relationships for artist ID:', artistId)
       const artist = await musicBrainz.getArtistById(artistId)
 
-      const artists = await musicBrainz.getArtistFeaturedArtists({
-        id: artist.id,
-        name: artist.name
-      })
-      return artists.slice(0, 10)
+      try {
+        const artists = await musicBrainz.getArtistFeaturedArtists({
+          id: artist.id,
+          name: artist.name
+        })
+
+        return artists.slice(0, 10)
+      } catch (error) {
+        console.error('Error fetching featured artists:', error)
+        return []
+      }
     })
   })
   .catch((e) => console.error('Failed to create window:', e))
