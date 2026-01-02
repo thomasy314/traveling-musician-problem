@@ -1,3 +1,4 @@
+import { Artist } from '@common/types'
 import { ElectronAPI } from '@electron-toolkit/preload'
 
 declare global {
@@ -6,9 +7,12 @@ declare global {
     api: {
       onMainMessage: (callback: (value: string) => void) => void
       onArtistFeatureRelationship: (
-        callback: (ArtistFeatureRelationships: ArtistFeatureRelationship[]) => void
+        callback: (ArtistFeatureRelationships: ArtistRelationship[]) => void
       ) => void
-      requestArtistFeatureRelationships: (artistId: string) => Promise<ArtistFeatureRelationship[]>
+      requestArtistFeatureRelationships: (artistId: string) => Promise<ArtistRelationship[]>
+
+      // searchForArtists: (query: string) => ipcRenderer.invoke('search-for-artists', query)
+      searchForArtists: (query: string) => Promise<Artist[]>
     }
   }
 }

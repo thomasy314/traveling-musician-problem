@@ -35,6 +35,7 @@ type UseGraphReturn = {
   focusNodes: (nodeList?: string[], options?: focusOptions) => void
   setOnDoubleClickNode: (cb: SetOnDoubleClickNode) => void
   setOnSingleClickNode: (cb: setOnSingleClickNode) => void
+  resetGraph: () => void
   camera?: Camera
 }
 
@@ -255,6 +256,10 @@ function useGraph({ containerRef }: UseGraphInput): UseGraphReturn {
     onSingleClickNodeRef.current = cb
   }
 
+  function resetGraph(): void {
+    graph.clear()
+  }
+
   return {
     graph,
     addNode,
@@ -264,6 +269,7 @@ function useGraph({ containerRef }: UseGraphInput): UseGraphReturn {
     camera: _camera,
     focusNode,
     focusNodes,
+    resetGraph,
     zoom
   }
 }

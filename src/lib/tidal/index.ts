@@ -1,4 +1,4 @@
-import { MusicClient } from '@common/interfaces'
+import { UserMusicClient } from '@common/interfaces'
 import { Track } from '@common/types'
 import {
   OauthRedirectBackValidator,
@@ -10,7 +10,7 @@ import {
 import { type } from 'arktype'
 import { createHash, randomBytes } from 'crypto'
 
-class TidalClient implements MusicClient {
+class TidalClient implements UserMusicClient {
   private readonly codeVerifier: string
   private readonly codeChallenge: string
   private readonly clientId: string

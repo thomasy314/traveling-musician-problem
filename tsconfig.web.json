@@ -5,7 +5,8 @@
     "src/renderer/src/**/*",
     "src/renderer/src/**/*.tsx",
     "src/preload/*.d.ts",
-    "src/lib/**/*"
+    "src/lib/**/*", 
+    "src/common/**/*"
   ],
   "compilerOptions": {
     "composite": true,
@@ -17,7 +18,8 @@
       ],
       "@lib/*": [
         "src/lib/*"
-      ]
+      ],
+      "@common/*": ["src/common/*"]
     }
   }
 }

@@ -1,5 +1,5 @@
+import { ArtistRelationship } from '@common/types'
 import { electronAPI } from '@electron-toolkit/preload'
-import { ArtistRelationship } from '@lib/music-brainz/types'
 import { contextBridge, ipcRenderer } from 'electron'
 
 // Custom APIs for renderer
@@ -9,7 +9,8 @@ const api = {
   ) => ipcRenderer.on('artist-feature-relationship', (_event, value) => callback(value)),
   onMainMessage: (callback) => ipcRenderer.on('main-message', (_event, value) => callback(value)),
   requestArtistFeatureRelationships: (artistId: string) =>
-    ipcRenderer.invoke('request-artist-feature-relationships', artistId)
+    ipcRenderer.invoke('request-artist-feature-relationships', artistId),
+  searchForArtists: (query: string) => ipcRenderer.invoke('search-for-artists', query)
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

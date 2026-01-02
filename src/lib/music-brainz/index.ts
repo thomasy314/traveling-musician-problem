@@ -1,6 +1,6 @@
+import { Artist, ArtistRelationshipCollaboration, ArtistValidator } from '@common/types'
 import { type } from 'arktype'
 import { net } from 'electron'
-import { Artist, ArtistRelationshipCollaboration, ArtistValidator } from './types'
 
 class MusicBrainz {
   async getArtistById(id: string): Promise<Artist> {
@@ -138,17 +138,19 @@ class MusicBrainz {
         retryAfter = null
       }
 
-      res = await net.fetch(url.toString(), {
-        method,
-        headers: {
-          accept: 'application/vnd.api+json',
-          ...headers
-        },
-        body: body ? JSON.stringify(body) : undefined
-      }).catch((err) => {
-        console.error('Network error calling MusicBrainz:', err)
-        throw err
-      })
+      res = await net
+        .fetch(url.toString(), {
+          method,
+          headers: {
+            accept: 'application/vnd.api+json',
+            ...headers
+          },
+          body: body ? JSON.stringify(body) : undefined
+        })
+        .catch((err) => {
+          console.error('Network error calling MusicBrainz:', err)
+          throw err
+        })
 
       if (res.status === 503) {
         const retryAfterHeader = res.headers.get('Retry-After')

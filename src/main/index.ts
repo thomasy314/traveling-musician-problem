@@ -1,5 +1,8 @@
+import { artistCollaboratorsRankedByTrackCount } from '@common/helpers'
+import { Artist, ArtistFeatureRelationship } from '@common/types'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
-import { musicBrainz } from '@lib/music-brainz'
+// import { musicBrainz } from '@lib/music-brainz'
+import { spotifyClient } from '@lib/spotify'
 import { tidalClient } from '@lib/tidal'
 import { app, BrowserWindow, ipcMain, protocol, shell } from 'electron'
 import { join } from 'path'
@@ -81,24 +84,51 @@ app
     })
 
     // initializeTidal()
-    tidalClient.getOAuthUrl().then(console.log)
+    // tidalClient.getOAuthUrl().then(console.log)
 
-    ipcMain.handle('request-artist-feature-relationships', async (_event, artistId: string) => {
-      console.log('Received request for artist feature relationships for artist ID:', artistId)
-      const artist = await musicBrainz.getArtistById(artistId)
+    ipcMain.handle('search-for-artists', async (_event, query: string): Promise<Artist[]> => {
+      console.log('Searching for artists with query:', query)
 
-      try {
-        const artists = await musicBrainz.getArtistFeaturedArtists({
-          id: artist.id,
-          name: artist.name
-        })
-
-        return artists.slice(0, 10)
-      } catch (error) {
-        console.error('Error fetching featured artists:', error)
-        return []
-      }
+      return await spotifyClient.search(query)
     })
+
+    ipcMain.handle(
+      'request-artist-feature-relationships',
+      async (_event, artistId: string): Promise<ArtistFeatureRelationship[]> => {
+        console.log('Received request for artist feature relationships for artist ID:', artistId)
+
+        const tracks = await spotifyClient.getArtistTracks(artistId)
+        const collaborators = artistCollaboratorsRankedByTrackCount(tracks, artistId)
+        console.log('Top collaborators for artist ID', artistId)
+        console.table(
+          collaborators.slice(0, 10).map(({ artist, trackCount }) => ({
+            name: artist.name,
+            trackCount
+          }))
+        )
+
+        const artist1 = await spotifyClient.getArtist(artistId)
+
+        const res = await Promise.all(
+          collaborators.map(async ({ artist, trackCount }) => {
+            return {
+              type: 'feature' as const,
+              artist1: artist1,
+              artist2: artist,
+              metadata: {
+                collaborationCount: trackCount,
+                // TODO: get metadata
+                songs: []
+              }
+            }
+          })
+        )
+
+        console.log(res)
+
+        return res
+      }
+    )
   })
   .catch((e) => console.error('Failed to create window:', e))
 
